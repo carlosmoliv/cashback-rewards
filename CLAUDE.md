@@ -65,3 +65,13 @@ Run ALL tests. STOP after each cycle.
 
 Step 4: Review — Verify coverage, boundaries, no AI smells.
 Update CLAUDE.md if new conventions emerged.
+
+## Testing Standards
+
+Acceptance tests live in .../acceptance/, unit tests beside their production code.
+Domain tests: plain JUnit + AssertJ, NO Spring.
+Repository tests: @DataJpaTest.
+Web tests: @WebMvcTest.
+Acceptance tests: @SpringBootTest + MockMvc.
+For money: isEqualByComparingTo("1.60").
+Inline test data per test. No shared fixtures.
