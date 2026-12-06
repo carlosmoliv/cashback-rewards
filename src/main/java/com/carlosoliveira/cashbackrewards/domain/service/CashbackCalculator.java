@@ -1,6 +1,7 @@
 package com.carlosoliveira.cashbackrewards.domain.service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 public final class CashbackCalculator {
 
@@ -10,6 +11,6 @@ public final class CashbackCalculator {
 	}
 
 	public static BigDecimal calculate(BigDecimal purchaseAmount, BigDecimal ratePercent) {
-		return purchaseAmount.multiply(ratePercent).divide(ONE_HUNDRED);
+		return purchaseAmount.multiply(ratePercent).divide(ONE_HUNDRED, 2, RoundingMode.DOWN);
 	}
 }

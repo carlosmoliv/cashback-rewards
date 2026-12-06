@@ -17,4 +17,12 @@ class CashbackCalculatorTest {
 
 		assertThat(cashback).isEqualByComparingTo("4.00");
 	}
+
+	@Test
+	@DisplayName("rounds cashback down to the cent, never up")
+	void roundsDownToTheCent() {
+		BigDecimal cashback = CashbackCalculator.calculate(new BigDecimal("59.90"), new BigDecimal("5.00"));
+
+		assertThat(cashback).isEqualByComparingTo("2.99");
+	}
 }
