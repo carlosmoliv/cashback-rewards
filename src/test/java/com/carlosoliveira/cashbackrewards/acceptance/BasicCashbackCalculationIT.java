@@ -1,0 +1,70 @@
+package com.carlosoliveira.cashbackrewards.acceptance;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.BIG_DECIMAL;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+@DisplayName("Feature: Basic Cashback Calculation")
+class BasicCashbackCalculationIT {
+
+	@Autowired
+	private MockMvcTester mvc;
+
+	@Autowired
+	private JdbcClient jdbc;
+
+	@Nested
+	@DisplayName("Rule: Must calculate cashback as the purchase amount multiplied by the merchant's rate, rounded down to the cent")
+	class CalculatesCashbackAsPercentageRoundedDown {
+
+		@ParameterizedTest(name = "{0}")
+		@CsvSource(delimiter = '|', textBlock = """
+				The one where a 200.00 purchase at a 2% rate earns exactly 4.00                         | 200.00 | 2.00 | 4.00
+				The one where a 59.90 purchase at a 5% rate earns 2.99, because 2.995 rounds down        |  59.90 | 5.00 | 2.99
+				The one where a 100.00 purchase at a fractional 2.5% rate earns 2.50                     | 100.00 | 2.50 | 2.50
+				The one where a 0.10 purchase at a 2% rate earns 0.00, because the result is below a cent |   0.10 | 2.00 | 0.00
+				""")
+		@DisplayName("Purchase amount x merchant rate, rounded down to the cent")
+		void calculatesCashback(String example, BigDecimal amount, BigDecimal merchantRate, String expectedCashback) {
+			jdbc.sql("INSERT INTO merchant (id, cashback_rate) VALUES (:id, :rate)")
+					.param("id", "merchant-1")
+					.param("rate", merchantRate)
+					.update();
+
+			MvcTestResult result = mvc.post().uri("/purchases")
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("""
+							{
+							  "purchaseId": "purchase-1",
+							  "customerId": "customer-1",
+							  "merchantId": "merchant-1",
+							  "amount": %s
+							}
+							""".formatted(amount.toPlainString()))
+					.exchange();
+
+			assertThat(result).hasStatus(HttpStatus.CREATED);
+			assertThat(result).bodyJson().extractingPath("$.cashback")
+					.convertTo(BIG_DECIMAL)
+					.isEqualByComparingTo(expectedCashback);
+		}
+	}
+}
