@@ -2,6 +2,7 @@ package com.carlosoliveira.cashbackrewards.acceptance;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,6 +109,29 @@ class BasicCashbackCalculationIT {
 					.param("id", id)
 					.param("rate", new BigDecimal(ratePercent))
 					.update();
+		}
+	}
+
+	@Nested
+	@DisplayName("Rule: Must reject a purchase at a merchant that is not a partner")
+	class RejectsPurchasesAtNonPartnerMerchants {
+
+		@Test
+		@DisplayName("The one where a customer buys from a merchant with no configured rate, and the purchase is rejected as \"merchant not found\"")
+		void rejectsPurchaseAtMerchantWithNoConfiguredRate() {
+			MvcTestResult result = mvc.post().uri("/purchases")
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("""
+							{
+							  "purchaseId": "purchase-1",
+							  "customerId": "customer-1",
+							  "merchantId": "unknown-merchant",
+							  "amount": 100.00
+							}
+							""")
+					.exchange();
+
+			assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
 		}
 	}
 }
