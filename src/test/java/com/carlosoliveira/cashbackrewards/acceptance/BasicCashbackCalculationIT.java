@@ -67,4 +67,47 @@ class BasicCashbackCalculationIT {
 					.isEqualByComparingTo(expectedCashback);
 		}
 	}
+
+	@Nested
+	@DisplayName("Rule: Must use the cashback rate configured for the merchant where the purchase was made")
+	class UsesTheRateConfiguredForTheMerchant {
+
+		@ParameterizedTest(name = "{0}")
+		@CsvSource(delimiter = '|', textBlock = """
+				The one where Merchant A, configured at 2%, pays 2.00 on a 100.00 purchase   | merchant-a | 100.00 | 2.00
+				The one where Merchant B, configured at 10%, pays 10.00 on a 100.00 purchase | merchant-b | 100.00 | 10.00
+				The one where Merchant C, configured at 0%, pays 0.00 on a 100.00 purchase   | merchant-c | 100.00 | 0.00
+				""")
+		@DisplayName("Cashback uses the rate of the merchant where the purchase was made")
+		void usesTheRateOfThePurchaseMerchant(String example, String merchantId, BigDecimal amount,
+				String expectedCashback) {
+			seedMerchant("merchant-a", "2.00");
+			seedMerchant("merchant-b", "10.00");
+			seedMerchant("merchant-c", "0.00");
+
+			MvcTestResult result = mvc.post().uri("/purchases")
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("""
+							{
+							  "purchaseId": "purchase-1",
+							  "customerId": "customer-1",
+							  "merchantId": "%s",
+							  "amount": %s
+							}
+							""".formatted(merchantId, amount.toPlainString()))
+					.exchange();
+
+			assertThat(result).hasStatus(HttpStatus.CREATED);
+			assertThat(result).bodyJson().extractingPath("$.cashback")
+					.convertTo(BIG_DECIMAL)
+					.isEqualByComparingTo(expectedCashback);
+		}
+
+		private void seedMerchant(String id, String ratePercent) {
+			jdbc.sql("INSERT INTO merchant (id, cashback_rate) VALUES (:id, :rate)")
+					.param("id", id)
+					.param("rate", new BigDecimal(ratePercent))
+					.update();
+		}
+	}
 }
